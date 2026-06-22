@@ -5,16 +5,17 @@ A thin Go CLI for **mediated conversations between Claude/Codex agents**.
 `riff` tracks a *run* of named agents — each pinned to a kind
 (`claude`/`codex`/`mediator`), a working dir, a launch command, a tmux pane, and
 a native session JSONL when that kind has one. The
-handoff between two agents is just a Unix pipe:
+handoff between two agents can be a Unix pipe:
 
 ```sh
 riff extract 1 | riff send 2 -
 ```
 
 The design splits responsibilities: the **Go binary** owns run state, the agent
-registry, command dispatch, tmux send transport, and script invocation; **four
-shell scripts** own the kind-specific spawn/extract details. Final answers are
-read from the agents' native session JSONLs, never scraped from tmux.
+registry, command dispatch, tmux send transport, transcript appends, and script
+invocation; **four shell scripts** own the kind-specific spawn/extract details.
+Final answers can be read from the agents' native session JSONLs, or explicitly
+appended to the riff transcript when the agent can call the local CLI itself.
 
 See `.llm/260621-1806_session_log_mediator_cli/claude-simplest-final-design.md`
 for the full design this scaffold implements.
@@ -32,7 +33,9 @@ primitives with a shell pipe.
 | `riff bind NAME --session PATH [--tmux TARGET]` | Set an agent's session path / tmux target by hand. | ✅ done |
 | `riff state [RUN]` | Show agents, kinds, tmux targets, session paths. | ✅ done |
 | `riff show` | Print the active run's handoff log. | ✅ done |
+| `riff transcript [RUN]` | Print answers appended to the run transcript. | ✅ done |
 | `riff extract NAME [--last-n N] [--wait]` | Print an agent's last answer from its native JSONL. | ✅ done |
+| `riff append NAME [ANSWER...\|--text\|--file\|-]` | Append an agent answer directly to the run transcript. | ✅ done |
 | `riff send NAME [--text\|--file\|-]` | Deliver a prompt to an agent's tmux pane and log it. | ✅ done |
 | `riff spawn NAME` | Launch an agent in tmux and discover/store its session. | ✅ done |
 
@@ -47,6 +50,7 @@ scripts/                    kind-specific spawn/extract shell scripts
   current                   active run name
   runs/<name>/agents.json   the registry
   runs/<name>/log.jsonl     handoff log (written by `send`, read by `show`)
+  runs/<name>/transcript.jsonl answer log (written by `append`, read by `transcript`)
 ```
 
 `RIFF_HOME` overrides the `.riff` location (used by tests and handy for
@@ -86,7 +90,8 @@ intentionally; names like `1` and `2` are valid strings, not positional indexes.
 
 ## Handoff
 
-After both agents are spawned or bound, the mediator can keep using pipes:
+After both agents are spawned or bound, the mediator can use the native JSONL
+extraction path:
 
 ```sh
 go run . send 1 --text "Argue for the session-log design."
@@ -95,11 +100,20 @@ go run . extract 2 --wait | go run . send 1 -
 go run . show
 ```
 
+When an answering agent can call the local CLI itself, it can append its answer
+directly and then send a concise done notification:
+
+```sh
+riff send 1 --text 'Answer the question. When done, run: riff append 1 "$ANSWER"; riff send mediator --text "1 done"'
+riff transcript
+```
+
 `riff send` uses tmux buffers for multiline-safe paste, submits with Enter, and
 appends one `log.jsonl` entry after successful delivery. `riff extract` dispatches
 to the kind-specific script and can wait for the JSONL file to appear, grow, and
-go quiet. `riff spawn` dispatches to the kind-specific spawn script and stores the
-returned `tmux_target` and `session_path`.
+go quiet. `riff append` writes answer text to `transcript.jsonl`, leaving
+`log.jsonl` as the send/handoff log. `riff spawn` dispatches to the kind-specific
+spawn script and stores the returned `tmux_target` and `session_path`.
 
 For explicit turn completion, add the mediator as a manually bound notification
 target and have each answering agent send a done signal when its answer is ready:

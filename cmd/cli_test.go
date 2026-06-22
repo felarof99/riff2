@@ -194,8 +194,10 @@ func TestCLIValidationErrors(t *testing.T) {
 	for _, args := range [][]string{
 		{"state"},
 		{"show"},
+		{"transcript"},
 		{"agent", "add", "1", "--kind", "codex", "--cwd", "/proj"},
 		{"extract", "1"},
+		{"append", "1", "--text", "hi"},
 		{"send", "1", "--text", "hi"},
 		{"spawn", "1"},
 	} {

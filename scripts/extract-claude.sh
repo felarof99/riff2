@@ -2,8 +2,7 @@
 # extract-claude.sh — print the last (or last N) top-level assistant text
 # message from a Claude session JSONL. Read-only.
 #
-# STATUS: transcribed from the design doc, NOT yet wired into `riff extract`.
-# This one is testable standalone TODAY: point it at a real session file.
+# STATUS: wired into `riff extract` and still runnable standalone.
 # Usage: extract-claude.sh SESSION_JSONL [N]
 set -euo pipefail
 path="$1"; n="${2:-1}"

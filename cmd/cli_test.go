@@ -184,23 +184,18 @@ func TestCLIValidationErrors(t *testing.T) {
 	}
 }
 
-func TestCLIStubsAreHonest(t *testing.T) {
+func TestCLIRemainingStubsAreHonest(t *testing.T) {
 	c := newCLI(t)
 	c.mustRun("", "init", "debate1")
 	c.mustRun("", "agent", "add", "1", "--kind", "codex", "--cwd", "/proj")
 	c.mustRun("", "agent", "add", "2", "--kind", "claude", "--cwd", "/proj")
 	c.mustRun("", "bind", "1", "--session", "/tmp/codex.jsonl", "--tmux", "riff_debate1_1")
 
-	// extract: bound agent → not-implemented (not a fake answer).
-	_, _, err := c.run("", "extract", "1")
-	if err == nil || !strings.Contains(err.Error(), "not implemented") {
-		t.Errorf("extract should be a clear stub, got: %v", err)
-	}
-	_, _, err = c.run("", "extract", "1", "--timeout", "0")
+	_, _, err := c.run("", "extract", "1", "--timeout", "0")
 	if err == nil || !strings.Contains(err.Error(), "--timeout") {
-		t.Errorf("extract should validate --timeout before stub boundary, got: %v", err)
+		t.Errorf("extract should validate --timeout, got: %v", err)
 	}
-	// extract: unbound agent → real validation error, not the stub.
+	// extract: unbound agent → validation error before script dispatch.
 	_, _, err = c.run("", "extract", "2")
 	if err == nil || !strings.Contains(err.Error(), "no session_path") {
 		t.Errorf("extract on unbound agent should report missing session_path, got: %v", err)

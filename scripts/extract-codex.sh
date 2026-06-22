@@ -2,8 +2,7 @@
 # extract-codex.sh — print the last (or last N) final-answer assistant message
 # from a Codex rollout JSONL. Read-only.
 #
-# STATUS: transcribed from the design doc, NOT yet wired into `riff extract`.
-# This one is testable standalone TODAY: point it at a real rollout file.
+# STATUS: wired into `riff extract` and still runnable standalone.
 # Usage: extract-codex.sh SESSION_JSONL [N]
 set -euo pipefail
 path="$1"; n="${2:-1}"

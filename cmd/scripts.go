@@ -10,6 +10,16 @@ import (
 	"github.com/felarof01/riff2/internal/run"
 )
 
+var (
+	scriptExecutablePath = os.Executable
+	scriptSourceFilePath = func() (string, bool) {
+		_, file, _, ok := runtime.Caller(0)
+		return file, ok
+	}
+	scriptStat         = os.Stat
+	scriptEvalSymlinks = filepath.EvalSymlinks
+)
+
 func riffScriptPath(action, kind string) (string, error) {
 	switch action {
 	case "extract", "spawn":
@@ -26,37 +36,45 @@ func riffScriptPath(action, kind string) (string, error) {
 		return filepath.Join(dir, name), nil
 	}
 
-	for _, dir := range defaultScriptDirs() {
-		path := filepath.Join(dir, name)
-		if info, err := os.Stat(path); err == nil && !info.IsDir() {
-			return path, nil
+	// Packaged binaries look beside the executable. Source-built binaries can
+	// still use the source tree, but never the caller's working directory.
+	candidates := defaultScriptPaths(name)
+	for _, candidate := range candidates {
+		info, statErr := scriptStat(candidate)
+		if statErr == nil {
+			if info == nil || !info.IsDir() {
+				return candidate, nil
+			}
+			continue
+		}
+		if !os.IsNotExist(statErr) {
+			return "", fmt.Errorf("checking bundled script %s: %w", candidate, statErr)
 		}
 	}
 
 	return "", fmt.Errorf("could not find bundled script %q; set RIFF_SCRIPTS_DIR to override", name)
 }
 
-func defaultScriptDirs() []string {
-	var dirs []string
-	if exe, err := os.Executable(); err == nil {
-		appendScriptDir(&dirs, filepath.Join(filepath.Dir(exe), "scripts"))
-		if resolved, err := filepath.EvalSymlinks(exe); err == nil {
-			appendScriptDir(&dirs, filepath.Join(filepath.Dir(resolved), "scripts"))
+func defaultScriptPaths(script string) []string {
+	var paths []string
+	if exe, err := scriptExecutablePath(); err == nil {
+		appendScriptPath(&paths, filepath.Join(filepath.Dir(exe), "scripts", script))
+		if resolved, err := scriptEvalSymlinks(exe); err == nil {
+			appendScriptPath(&paths, filepath.Join(filepath.Dir(resolved), "scripts", script))
 		}
 	}
-	if _, file, _, ok := runtime.Caller(0); ok && filepath.IsAbs(file) {
-		appendScriptDir(&dirs, filepath.Join(filepath.Dir(file), "..", "scripts"))
+	if source, ok := scriptSourceFilePath(); ok && filepath.IsAbs(source) {
+		appendScriptPath(&paths, filepath.Join(filepath.Dir(source), "..", "scripts", script))
 	}
-	appendScriptDir(&dirs, "scripts")
-	return dirs
+	return paths
 }
 
-func appendScriptDir(dirs *[]string, dir string) {
-	clean := filepath.Clean(dir)
-	for _, existing := range *dirs {
+func appendScriptPath(paths *[]string, path string) {
+	clean := filepath.Clean(path)
+	for _, existing := range *paths {
 		if existing == clean {
 			return
 		}
 	}
-	*dirs = append(*dirs, clean)
+	*paths = append(*paths, clean)
 }

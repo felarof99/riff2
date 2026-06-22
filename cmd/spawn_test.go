@@ -56,6 +56,33 @@ printf '{"kind":"codex","tmux_target":"%s","session_path":"/tmp/rollout.jsonl"}\
 	}
 }
 
+func TestSpawnFallbackFindsBundledScriptOutsideCwd(t *testing.T) {
+	c := newCLI(t)
+	c.mustRun("", "init", "debate1")
+	c.mustRun("", "agent", "add", "1", "--kind", "codex", "--cwd", "/work/project", "--cmd", "codex --profile smoke")
+
+	t.Setenv("RIFF_SCRIPTS_DIR", "")
+	bundleDir := t.TempDir()
+	scriptDir := filepath.Join(bundleDir, "scripts")
+	if err := os.MkdirAll(scriptDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeFakeSpawnScript(t, scriptDir, "spawn-codex.sh", `#!/usr/bin/env bash
+set -euo pipefail
+printf '{"kind":"codex","tmux_target":"%s","session_path":"/tmp/bundled-rollout.jsonl"}\n' "$1"
+`)
+	withScriptExecutablePath(t, filepath.Join(bundleDir, "riff"))
+	withWorkingDir(t, t.TempDir())
+
+	out, errBuf, err := c.run("", "spawn", "1")
+	if err != nil {
+		t.Fatalf("spawn: %v\nstderr: %s", err, errBuf)
+	}
+	if !strings.Contains(out, `spawned agent "1"`) || !strings.Contains(out, `session_path="/tmp/bundled-rollout.jsonl"`) {
+		t.Errorf("spawn stdout: %q", out)
+	}
+}
+
 func TestSpawnKindMismatchErrors(t *testing.T) {
 	c := newCLI(t)
 	c.mustRun("", "init", "debate1")

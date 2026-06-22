@@ -44,6 +44,53 @@ func (c *cli) mustRun(stdin string, args ...string) string {
 
 func (c *cli) riffDir() string { return os.Getenv("RIFF_HOME") }
 
+func withWorkingDir(t *testing.T, dir string) {
+	t.Helper()
+	old, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chdir(old); err != nil {
+			t.Fatalf("restore working directory: %v", err)
+		}
+	})
+}
+
+func withScriptExecutablePath(t *testing.T, path string) {
+	t.Helper()
+	old := scriptExecutablePath
+	scriptExecutablePath = func() (string, error) {
+		return path, nil
+	}
+	t.Cleanup(func() {
+		scriptExecutablePath = old
+	})
+}
+
+func withScriptSourceFilePath(t *testing.T, path string) {
+	t.Helper()
+	old := scriptSourceFilePath
+	scriptSourceFilePath = func() (string, bool) {
+		return path, true
+	}
+	t.Cleanup(func() {
+		scriptSourceFilePath = old
+	})
+}
+
+func withScriptStat(t *testing.T, stat func(string) (os.FileInfo, error)) {
+	t.Helper()
+	old := scriptStat
+	scriptStat = stat
+	t.Cleanup(func() {
+		scriptStat = old
+	})
+}
+
 func TestCLIHappyPath(t *testing.T) {
 	c := newCLI(t)
 

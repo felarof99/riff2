@@ -1,0 +1,8 @@
+.llm/
+
+# per-project run state
+.riff/
+
+# built binary (named after the module/dir)
+/riff
+/riff2

@@ -3,7 +3,9 @@ package cmd
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -26,6 +28,32 @@ printf '%s:%s:%s\n' "`+kind+`" "$1" "$2"
 				t.Fatalf("extract stdout = %q, want %q", out, want)
 			}
 		})
+	}
+}
+
+func TestExtractFindsBundledScriptOutsideCallerCwd(t *testing.T) {
+	repoRoot := testRepoRoot(t)
+	bundleDir := t.TempDir()
+	binPath := filepath.Join(bundleDir, "riff")
+	build := exec.Command("go", "build", "-trimpath", "-o", binPath, ".")
+	build.Dir = repoRoot
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("go build: %v\n%s", err, out)
+	}
+	copyTestScripts(t, filepath.Join(repoRoot, "scripts"), filepath.Join(bundleDir, "scripts"))
+
+	stateDir := filepath.Join(t.TempDir(), "state")
+	session := writeExtractSession(t, "codex.jsonl", `{"type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"hello from bundled script"}]}}`+"\n")
+	outsideCwd := t.TempDir()
+	env := append(envWithout("RIFF_SCRIPTS_DIR", "RIFF_HOME", "RIFF_DIR"), "RIFF_HOME="+stateDir, "RIFF_DIR=")
+
+	runBuiltRiff(t, binPath, outsideCwd, env, "init", "debate1")
+	runBuiltRiff(t, binPath, outsideCwd, env, "agent", "add", "1", "--kind", "codex", "--cwd", "/tmp")
+	runBuiltRiff(t, binPath, outsideCwd, env, "bind", "1", "--session", session)
+
+	out := runBuiltRiff(t, binPath, outsideCwd, env, "extract", "1")
+	if out != "hello from bundled script\n" {
+		t.Fatalf("extract stdout = %q, want bundled script output", out)
 	}
 }
 
@@ -153,4 +181,69 @@ func withFastExtractWait(t *testing.T) {
 		extractPollInterval = oldPoll
 		extractQuietPeriod = oldQuiet
 	})
+}
+
+func testRepoRoot(t *testing.T) string {
+	t.Helper()
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("runtime.Caller failed")
+	}
+	return filepath.Clean(filepath.Join(filepath.Dir(file), ".."))
+}
+
+func copyTestScripts(t *testing.T, srcDir, dstDir string) {
+	t.Helper()
+	if err := os.MkdirAll(dstDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := os.ReadDir(srcDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		src := filepath.Join(srcDir, entry.Name())
+		dst := filepath.Join(dstDir, entry.Name())
+		raw, err := os.ReadFile(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		info, err := entry.Info()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(dst, raw, info.Mode().Perm()); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func envWithout(keys ...string) []string {
+	drop := make(map[string]bool, len(keys))
+	for _, key := range keys {
+		drop[key] = true
+	}
+	var env []string
+	for _, kv := range os.Environ() {
+		key, _, _ := strings.Cut(kv, "=")
+		if !drop[key] {
+			env = append(env, kv)
+		}
+	}
+	return env
+}
+
+func runBuiltRiff(t *testing.T, binPath, dir string, env []string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command(binPath, args...)
+	cmd.Dir = dir
+	cmd.Env = env
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("riff %s: %v\n%s", strings.Join(args, " "), err, out)
+	}
+	return string(out)
 }

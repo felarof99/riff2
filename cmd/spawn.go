@@ -4,9 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 
 	"github.com/felarof01/riff2/internal/run"
@@ -61,7 +59,7 @@ type spawnMetadata struct {
 
 func runSpawnScript(ag *run.Agent, target string) (spawnMetadata, string, error) {
 	var meta spawnMetadata
-	script, err := spawnScriptPath(ag.Kind)
+	script, err := riffScriptPath("spawn", ag.Kind)
 	if err != nil {
 		return meta, "", err
 	}
@@ -86,19 +84,6 @@ func runSpawnScript(ag *run.Agent, target string) (spawnMetadata, string, error)
 		return meta, stderr.String(), fmt.Errorf("spawn script returned empty session_path")
 	}
 	return meta, stderr.String(), nil
-}
-
-func spawnScriptPath(kind string) (string, error) {
-	switch kind {
-	case run.KindClaude, run.KindCodex:
-	default:
-		return "", fmt.Errorf("unsupported agent kind %q", kind)
-	}
-	dir := strings.TrimSpace(os.Getenv("RIFF_SCRIPTS_DIR"))
-	if dir == "" {
-		dir = "scripts"
-	}
-	return filepath.Join(dir, run.ScriptName("spawn", kind)), nil
 }
 
 func stderrSuffix(stderr string) string {

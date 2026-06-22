@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	osexec "os/exec"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -63,7 +62,10 @@ func newExtractCmd() *cobra.Command {
 			}
 
 			script := run.ScriptName("extract", kind)
-			scriptPath := filepath.Join(extractScriptsDir(), script)
+			scriptPath, err := riffScriptPath("extract", kind)
+			if err != nil {
+				return err
+			}
 			var stderr bytes.Buffer
 			extract := osexec.Command(scriptPath, ag.SessionPath, strconv.Itoa(lastN))
 			extract.Stdout = cmd.OutOrStdout()
@@ -82,13 +84,6 @@ func newExtractCmd() *cobra.Command {
 	cmd.Flags().Bool("wait", false, "wait until the agent finishes writing, then extract")
 	cmd.Flags().Int("timeout", 120, "seconds to wait for output under --wait")
 	return cmd
-}
-
-func extractScriptsDir() string {
-	if d := strings.TrimSpace(os.Getenv("RIFF_SCRIPTS_DIR")); d != "" {
-		return d
-	}
-	return "scripts"
 }
 
 func waitForExtractSession(path string, timeoutSeconds int) error {

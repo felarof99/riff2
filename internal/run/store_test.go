@@ -228,6 +228,62 @@ func TestReadLogToleratesGarbageLine(t *testing.T) {
 	}
 }
 
+func TestTranscriptRoundTrip(t *testing.T) {
+	st := newStore(t)
+	if _, _, err := st.Init("debate1"); err != nil {
+		t.Fatal(err)
+	}
+	// Missing transcript -> empty, no error.
+	entries, err := st.ReadTranscript("debate1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 0 {
+		t.Errorf("fresh transcript should be empty, got %d", len(entries))
+	}
+
+	if err := st.AppendTranscript("debate1", TranscriptEntry{Agent: "1", Kind: KindCodex, Source: "append", Bytes: 12, Preview: "hello", Text: "hello\nthere"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AppendTranscript("debate1", TranscriptEntry{Time: "2026-06-21T00:00:00Z", Agent: "2", Kind: KindClaude, Source: "append", Bytes: 5, Text: "world"}); err != nil {
+		t.Fatal(err)
+	}
+	entries, err = st.ReadTranscript("debate1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 2 {
+		t.Fatalf("len(entries) = %d, want 2", len(entries))
+	}
+	if entries[0].Agent != "1" || entries[0].Kind != KindCodex || entries[0].Source != "append" || entries[0].Bytes != 12 || entries[0].Preview != "hello" || entries[0].Text != "hello\nthere" {
+		t.Errorf("entry 0 wrong: %+v", entries[0])
+	}
+	if entries[0].Time == "" {
+		t.Error("AppendTranscript should stamp a time when none is given")
+	}
+	if entries[1].Time != "2026-06-21T00:00:00Z" {
+		t.Errorf("explicit time not preserved: %q", entries[1].Time)
+	}
+}
+
+func TestReadTranscriptToleratesGarbageLine(t *testing.T) {
+	st := newStore(t)
+	if _, _, err := st.Init("debate1"); err != nil {
+		t.Fatal(err)
+	}
+	content := `{"time":"t","agent":"1","kind":"codex","source":"append","bytes":1,"text":"x"}` + "\n" + `{"agent":"2"` + "\n\n"
+	if err := os.WriteFile(st.TranscriptPath("debate1"), []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := st.ReadTranscript("debate1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 {
+		t.Errorf("garbage line should be skipped, got %d entries", len(entries))
+	}
+}
+
 func TestWriteFileAtomicOverwrites(t *testing.T) {
 	dir := t.TempDir()
 	p := filepath.Join(dir, "f")

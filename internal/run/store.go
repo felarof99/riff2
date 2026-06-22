@@ -18,6 +18,7 @@ import (
 //	<Dir>/current              one line: the active run name
 //	<Dir>/runs/<name>/agents.json   the registry for that run
 //	<Dir>/runs/<name>/log.jsonl     optional: one JSON line per send
+//	<Dir>/runs/<name>/transcript.jsonl optional: one JSON line per appended answer
 type Store struct {
 	Dir string
 }
@@ -52,6 +53,9 @@ func (s *Store) AgentsPath(name string) string {
 	return filepath.Join(s.runDir(name), "agents.json")
 }
 func (s *Store) LogPath(name string) string { return filepath.Join(s.runDir(name), "log.jsonl") }
+func (s *Store) TranscriptPath(name string) string {
+	return filepath.Join(s.runDir(name), "transcript.jsonl")
+}
 
 // Init creates the run directory and marks the run active. If agents.json
 // already exists it is left untouched (Init is safe to re-run); otherwise an
@@ -181,6 +185,18 @@ type LogEntry struct {
 	Preview string `json:"preview,omitempty"`
 }
 
+// TranscriptEntry is one answer explicitly appended by an agent. Unlike
+// LogEntry, this stores answer text, not a send/handoff event.
+type TranscriptEntry struct {
+	Time    string `json:"time"`
+	Agent   string `json:"agent"`
+	Kind    string `json:"kind"`
+	Source  string `json:"source"`
+	Bytes   int    `json:"bytes"`
+	Preview string `json:"preview,omitempty"`
+	Text    string `json:"text"`
+}
+
 // AppendLog appends one entry to the run's log.jsonl. The timestamp is stamped
 // here (UTC, RFC3339) when the entry does not already carry one.
 func (s *Store) AppendLog(runName string, e LogEntry) error {
@@ -236,6 +252,66 @@ func (s *Store) ReadLog(runName string) ([]LogEntry, error) {
 	}
 	if entries == nil {
 		entries = []LogEntry{}
+	}
+	return entries, nil
+}
+
+// AppendTranscript appends one entry to the run's transcript.jsonl. The
+// timestamp is stamped here (UTC, RFC3339) when the entry does not already
+// carry one.
+func (s *Store) AppendTranscript(runName string, e TranscriptEntry) error {
+	if e.Time == "" {
+		e.Time = time.Now().UTC().Format(time.RFC3339)
+	}
+	if err := os.MkdirAll(s.runDir(runName), 0o755); err != nil {
+		return fmt.Errorf("creating run dir: %w", err)
+	}
+	line, err := json.Marshal(e)
+	if err != nil {
+		return fmt.Errorf("encoding transcript entry: %w", err)
+	}
+	f, err := os.OpenFile(s.TranscriptPath(runName), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return fmt.Errorf("opening transcript: %w", err)
+	}
+	defer f.Close()
+	if _, err := f.Write(append(line, '\n')); err != nil {
+		return fmt.Errorf("writing transcript: %w", err)
+	}
+	return nil
+}
+
+// ReadTranscript returns the run's transcript entries oldest-first. A missing
+// transcript is not an error; it yields an empty slice.
+func (s *Store) ReadTranscript(runName string) ([]TranscriptEntry, error) {
+	f, err := os.Open(s.TranscriptPath(runName))
+	if err != nil {
+		if os.IsNotExist(err) {
+			return []TranscriptEntry{}, nil
+		}
+		return nil, err
+	}
+	defer f.Close()
+
+	var entries []TranscriptEntry
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" {
+			continue
+		}
+		var e TranscriptEntry
+		if err := json.Unmarshal([]byte(line), &e); err != nil {
+			continue // tolerate a half-written trailing line
+		}
+		entries = append(entries, e)
+	}
+	if err := sc.Err(); err != nil {
+		return nil, err
+	}
+	if entries == nil {
+		entries = []TranscriptEntry{}
 	}
 	return entries, nil
 }

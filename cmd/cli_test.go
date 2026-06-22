@@ -82,6 +82,15 @@ func withScriptSourceFilePath(t *testing.T, path string) {
 	})
 }
 
+func withScriptStat(t *testing.T, stat func(string) (os.FileInfo, error)) {
+	t.Helper()
+	old := scriptStat
+	scriptStat = stat
+	t.Cleanup(func() {
+		scriptStat = old
+	})
+}
+
 func TestCLIHappyPath(t *testing.T) {
 	c := newCLI(t)
 

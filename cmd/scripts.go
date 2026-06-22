@@ -14,6 +14,7 @@ var (
 		_, file, _, ok := runtime.Caller(0)
 		return file, ok
 	}
+	scriptStat = os.Stat
 )
 
 func riffScriptPath(script string) (string, error) {
@@ -25,8 +26,10 @@ func riffScriptPath(script string) (string, error) {
 	// still use the source tree, but never the caller's working directory.
 	candidates, err := bundledScriptCandidates(script)
 	for _, candidate := range candidates {
-		if _, statErr := os.Stat(candidate); statErr == nil {
+		if _, statErr := scriptStat(candidate); statErr == nil {
 			return candidate, nil
+		} else if !os.IsNotExist(statErr) {
+			return "", fmt.Errorf("checking bundled script %s: %w", candidate, statErr)
 		}
 	}
 	if len(candidates) > 0 {
@@ -41,7 +44,7 @@ func bundledScriptCandidates(script string) ([]string, error) {
 	if err == nil {
 		candidates = append(candidates, filepath.Join(filepath.Dir(exe), "scripts", script))
 	}
-	if source, ok := scriptSourceFilePath(); ok {
+	if source, ok := scriptSourceFilePath(); ok && filepath.IsAbs(source) {
 		repoRoot := filepath.Dir(filepath.Dir(source))
 		candidates = append(candidates, filepath.Join(repoRoot, "scripts", script))
 	}

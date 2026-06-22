@@ -221,9 +221,5 @@ func TestCLIStubsAreHonest(t *testing.T) {
 		t.Error("send with no input source should error")
 	}
 
-	// spawn → not-implemented with guidance.
-	_, _, err = c.run("", "spawn", "1")
-	if err == nil || !strings.Contains(err.Error(), "not implemented") {
-		t.Errorf("spawn should be a clear stub, got: %v", err)
-	}
+	// spawn is wired separately in spawn_test.go because it shells out.
 }

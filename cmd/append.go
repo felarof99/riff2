@@ -60,6 +60,7 @@ func resolveAppendPayload(cmd *cobra.Command, answer []string) (string, error) {
 	}
 	text, _ := cmd.Flags().GetString("text")
 	file, _ := cmd.Flags().GetString("file")
+	fileChanged := cmd.Flags().Changed("file")
 
 	sources := 0
 	if positional != "" {
@@ -68,7 +69,7 @@ func resolveAppendPayload(cmd *cobra.Command, answer []string) (string, error) {
 	if cmd.Flags().Changed("text") {
 		sources++
 	}
-	if file != "" {
+	if fileChanged {
 		sources++
 	}
 	if fromStdin {
@@ -83,6 +84,9 @@ func resolveAppendPayload(cmd *cobra.Command, answer []string) (string, error) {
 
 	if positional != "" {
 		return positional, nil
+	}
+	if fileChanged && file == "" {
+		return "", fmt.Errorf("--file requires a path")
 	}
 	return run.ResolveInput(run.InputSource{Text: text, HasText: cmd.Flags().Changed("text"), File: file, Stdin: fromStdin}, cmd.InOrStdin())
 }

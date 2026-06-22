@@ -96,6 +96,23 @@ func TestAppendRejectsMultipleInputSources(t *testing.T) {
 	}
 }
 
+func TestAppendCountsEmptyFileFlagAsInputSource(t *testing.T) {
+	c := newCLI(t)
+	addAgentForAppend(t, c)
+
+	_, _, err := c.run("", "append", "1", "--file", "", "--text", "from flag")
+	if err == nil || !strings.Contains(err.Error(), "choose exactly one input source") {
+		t.Fatalf("append error = %v, want multiple-source rejection", err)
+	}
+	_, _, err = c.run("", "append", "1", "--file", "")
+	if err == nil || !strings.Contains(err.Error(), "--file requires a path") {
+		t.Fatalf("append error = %v, want empty file path rejection", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(c.riffDir(), "runs", "debate1", "transcript.jsonl")); !os.IsNotExist(statErr) {
+		t.Fatalf("transcript should not exist after rejected append, stat err=%v", statErr)
+	}
+}
+
 func TestAppendRejectsUnknownAgent(t *testing.T) {
 	c := newCLI(t)
 	addAgentForAppend(t, c)

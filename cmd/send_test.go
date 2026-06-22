@@ -65,8 +65,8 @@ func TestSendUsesTmuxBufferPasteAndEnter(t *testing.T) {
 	c.mustRun("", "send", "1", "--text", "hello tmux")
 
 	calls := fake.calls(t)
-	if len(calls) != 4 {
-		t.Fatalf("tmux calls = %v, want load/paste/send/delete", calls)
+	if len(calls) != 5 {
+		t.Fatalf("tmux calls = %v, want load/paste/send/send/delete", calls)
 	}
 	if !strings.HasPrefix(calls[0], "load-buffer -b riff-send-") || !strings.HasSuffix(calls[0], " -") {
 		t.Errorf("load-buffer call = %q", calls[0])
@@ -77,8 +77,33 @@ func TestSendUsesTmuxBufferPasteAndEnter(t *testing.T) {
 	if calls[2] != "send-keys -t target-1 Enter" {
 		t.Errorf("send-keys call = %q", calls[2])
 	}
-	if !strings.HasPrefix(calls[3], "delete-buffer -b riff-send-") {
-		t.Errorf("delete-buffer call = %q", calls[3])
+	if calls[3] != "send-keys -t target-1 Enter" {
+		t.Errorf("second send-keys call = %q", calls[3])
+	}
+	if !strings.HasPrefix(calls[4], "delete-buffer -b riff-send-") {
+		t.Errorf("delete-buffer call = %q", calls[4])
+	}
+}
+
+func TestSendClaudeUsesSingleSubmitEnter(t *testing.T) {
+	c := newCLI(t)
+	fake := newFakeTmux(t)
+	t.Setenv("RIFF_TMUX_BIN", fake.bin)
+	c.mustRun("", "init", "debate1")
+	c.mustRun("", "agent", "add", "1", "--kind", "claude", "--cwd", "/proj")
+	c.mustRun("", "bind", "1", "--session", "/tmp/claude.jsonl", "--tmux", "target-1")
+
+	c.mustRun("", "send", "1", "--text", "hello claude")
+
+	calls := fake.calls(t)
+	sendKeys := 0
+	for _, call := range calls {
+		if call == "send-keys -t target-1 Enter" {
+			sendKeys++
+		}
+	}
+	if sendKeys != 1 {
+		t.Fatalf("Claude submit Enter calls = %d, calls=%v", sendKeys, calls)
 	}
 }
 

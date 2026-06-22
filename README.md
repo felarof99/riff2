@@ -98,6 +98,13 @@ to the kind-specific script and can wait for the JSONL file to appear, grow, and
 go quiet. `riff spawn` dispatches to the kind-specific spawn script and stores the
 returned `tmux_target` and `session_path`.
 
+Current live caveat: Claude Code exposes a session UUID in `/status`, so
+`riff spawn` can bind the expected JSONL path before the first answer is written.
+Codex currently exposes a session UUID but not enough information to construct
+the rollout filename before the first real prompt creates it; if Codex spawn
+cannot discover a rollout, start/bind the tmux target and then bind the rollout
+path after the first prompt.
+
 ## Deferred
 
 Deferred per the design: `next-turn`, `pass`, an autonomous `run` loop, turn

@@ -30,7 +30,12 @@ The two `sleep`s are guesses; override per machine:
 RIFF_BOOT_WAIT=20 RIFF_STATUS_WAIT=5 scripts/spawn-claude.sh riff_debate1_1 "$PWD" claude
 ```
 
-Discovery tries three paths in order: parse a `.jsonl` path from `/status`, build
-one from a session UUID + the project-dir slug rule, else pick the newest file
-that appeared since a pre-launch snapshot. The fallback means spawn can still
-succeed even if `/status` prints nothing parseable.
+Claude discovery tries three paths in order: parse a `.jsonl` path from
+`/status`, build one from a session UUID + the project-dir slug rule, else pick
+the newest file that appeared since a pre-launch snapshot.
+
+Codex discovery parses a full rollout path from `/status` or picks a new rollout
+that appears during launch. Current Codex versions may expose only an opaque
+session UUID before the first prompt; in that case the script fails honestly
+instead of inventing a rollout filename. Bind manually after the first prompt
+creates the rollout JSONL.

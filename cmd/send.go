@@ -51,7 +51,7 @@ func newSendCmd() *cobra.Command {
 				return err
 			}
 
-			if err := deliverToTmux(ag.TmuxTarget, payload); err != nil {
+			if err := deliverToTmux(ag.Kind, ag.TmuxTarget, payload); err != nil {
 				return err
 			}
 			if err := st.AppendLog(r.Run, run.LogEntry{
@@ -71,7 +71,7 @@ func newSendCmd() *cobra.Command {
 	return cmd
 }
 
-func deliverToTmux(target, payload string) error {
+func deliverToTmux(kind, target, payload string) error {
 	tmux, err := resolveTmuxBin()
 	if err != nil {
 		return err
@@ -94,7 +94,14 @@ func deliverToTmux(target, payload string) error {
 		}
 	}
 
-	return runTmux(tmux, "", "send-keys", "-t", target, "Enter")
+	if err := runTmux(tmux, "", "send-keys", "-t", target, "Enter"); err != nil {
+		return err
+	}
+	if kind == run.KindCodex {
+		time.Sleep(250 * time.Millisecond)
+		return runTmux(tmux, "", "send-keys", "-t", target, "Enter")
+	}
+	return nil
 }
 
 func resolveTmuxBin() (string, error) {

@@ -4,9 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 
 	"github.com/felarof01/riff2/internal/run"
@@ -94,11 +92,7 @@ func spawnScriptPath(kind string) (string, error) {
 	default:
 		return "", fmt.Errorf("unsupported agent kind %q", kind)
 	}
-	dir := strings.TrimSpace(os.Getenv("RIFF_SCRIPTS_DIR"))
-	if dir == "" {
-		dir = "scripts"
-	}
-	return filepath.Join(dir, run.ScriptName("spawn", kind)), nil
+	return riffScriptPath(run.ScriptName("spawn", kind))
 }
 
 func stderrSuffix(stderr string) string {

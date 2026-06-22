@@ -29,6 +29,29 @@ printf '%s:%s:%s\n' "`+kind+`" "$1" "$2"
 	}
 }
 
+func TestExtractFallbackFindsBundledScriptOutsideCwd(t *testing.T) {
+	t.Setenv("RIFF_SCRIPTS_DIR", "")
+	bundleDir := t.TempDir()
+	scriptDir := filepath.Join(bundleDir, "scripts")
+	if err := os.MkdirAll(scriptDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeExtractTestScript(t, scriptDir, "extract-codex.sh", `
+printf 'bundled:%s:%s\n' "$1" "$2"
+`)
+	withScriptExecutablePath(t, filepath.Join(bundleDir, "riff"))
+	withWorkingDir(t, t.TempDir())
+
+	session := writeExtractSession(t, "session.jsonl", "already done\n")
+	c := newExtractTestCLI(t, "codex", session)
+
+	out := c.mustRun("", "extract", "1", "--last-n", "2")
+	want := fmt.Sprintf("bundled:%s:2\n", session)
+	if out != want {
+		t.Fatalf("extract stdout = %q, want %q", out, want)
+	}
+}
+
 func TestExtractSurfacesScriptStderrAndExit(t *testing.T) {
 	scriptDir := t.TempDir()
 	t.Setenv("RIFF_SCRIPTS_DIR", scriptDir)

@@ -116,6 +116,25 @@ func TestExtractValidation(t *testing.T) {
 	}
 }
 
+func TestExtractMediatorErrorsBeforeScripts(t *testing.T) {
+	c := newCLI(t)
+	c.mustRun("", "init", "debate1")
+	c.mustRun("", "agent", "add", "mediator", "--kind", "mediator", "--cwd", "/proj")
+	c.mustRun("", "bind", "mediator", "--tmux", "target-mediator")
+	t.Setenv("RIFF_SCRIPTS_DIR", t.TempDir())
+
+	_, _, err := c.run("", "extract", "mediator")
+	if err == nil {
+		t.Fatal("extract mediator should fail")
+	}
+	if !strings.Contains(err.Error(), "mediator targets do not have native answer JSONL") {
+		t.Fatalf("extract mediator error = %v, want no native JSONL guidance", err)
+	}
+	if strings.Contains(err.Error(), "script") || strings.Contains(err.Error(), "RIFF_SCRIPTS_DIR") {
+		t.Fatalf("extract mediator should fail before script resolution, got: %v", err)
+	}
+}
+
 func newExtractTestCLI(t *testing.T, kind string, sessionPath string) *cli {
 	t.Helper()
 	c := newCLI(t)

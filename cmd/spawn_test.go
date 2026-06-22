@@ -118,6 +118,20 @@ exit 7
 	}
 }
 
+func TestSpawnMediatorErrorsClearly(t *testing.T) {
+	c := newCLI(t)
+	c.mustRun("", "init", "debate1")
+	c.mustRun("", "agent", "add", "mediator", "--kind", "mediator", "--cwd", "/work")
+
+	_, _, err := c.run("", "spawn", "mediator")
+	if err == nil {
+		t.Fatal("spawn mediator should fail")
+	}
+	if !strings.Contains(err.Error(), "mediator targets are bound manually") || !strings.Contains(err.Error(), "riff bind mediator --tmux TARGET") {
+		t.Fatalf("spawn mediator error = %v, want manual bind guidance", err)
+	}
+}
+
 func writeFakeSpawnScript(t *testing.T, dir, name, body string) {
 	t.Helper()
 	path := filepath.Join(dir, name)

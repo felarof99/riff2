@@ -271,7 +271,7 @@ func TestReadTranscriptToleratesGarbageLine(t *testing.T) {
 	if _, _, err := st.Init("debate1"); err != nil {
 		t.Fatal(err)
 	}
-	content := `{"time":"t","agent":"1","kind":"codex","source":"append","bytes":1,"text":"x"}` + "\n" + `{"agent":"2"` + "\n\n"
+	content := `{"time":"t","agent":"1","kind":"codex","source":"append","bytes":1,"text":"x"}` + "\n\n" + `{"agent":"2"`
 	if err := os.WriteFile(st.TranscriptPath("debate1"), []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -281,6 +281,38 @@ func TestReadTranscriptToleratesGarbageLine(t *testing.T) {
 	}
 	if len(entries) != 1 {
 		t.Errorf("garbage line should be skipped, got %d entries", len(entries))
+	}
+}
+
+func TestReadTranscriptErrorsOnMalformedMiddleLine(t *testing.T) {
+	st := newStore(t)
+	if _, _, err := st.Init("debate1"); err != nil {
+		t.Fatal(err)
+	}
+	content := `{"time":"t","agent":"1","kind":"codex","source":"append","bytes":1,"text":"x"}` + "\n" + `{"agent":"bad"` + "\n" + `{"time":"t","agent":"2","kind":"claude","source":"append","bytes":1,"text":"y"}` + "\n"
+	if err := os.WriteFile(st.TranscriptPath("debate1"), []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.ReadTranscript("debate1"); err == nil || !strings.Contains(err.Error(), "parsing transcript") {
+		t.Fatalf("ReadTranscript error = %v, want parsing transcript error", err)
+	}
+}
+
+func TestTranscriptRoundTripsLargeEntry(t *testing.T) {
+	st := newStore(t)
+	if _, _, err := st.Init("debate1"); err != nil {
+		t.Fatal(err)
+	}
+	text := strings.Repeat("x", 2*1024*1024)
+	if err := st.AppendTranscript("debate1", TranscriptEntry{Agent: "1", Kind: KindCodex, Source: "append", Bytes: len(text), Text: text}); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := st.ReadTranscript("debate1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Text != text {
+		t.Fatalf("large transcript did not round-trip: entries=%d", len(entries))
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -284,7 +285,8 @@ func (s *Store) AppendTranscript(runName string, e TranscriptEntry) error {
 // ReadTranscript returns the run's transcript entries oldest-first. A missing
 // transcript is not an error; it yields an empty slice.
 func (s *Store) ReadTranscript(runName string) ([]TranscriptEntry, error) {
-	f, err := os.Open(s.TranscriptPath(runName))
+	path := s.TranscriptPath(runName)
+	f, err := os.Open(path)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return []TranscriptEntry{}, nil
@@ -294,21 +296,31 @@ func (s *Store) ReadTranscript(runName string) ([]TranscriptEntry, error) {
 	defer f.Close()
 
 	var entries []TranscriptEntry
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
-	for sc.Scan() {
-		line := strings.TrimSpace(sc.Text())
+	rd := bufio.NewReader(f)
+	for {
+		raw, err := rd.ReadString('\n')
+		if err != nil && err != io.EOF {
+			return nil, err
+		}
+		atEOF := err == io.EOF
+		line := strings.TrimSpace(raw)
 		if line == "" {
+			if atEOF {
+				break
+			}
 			continue
 		}
 		var e TranscriptEntry
 		if err := json.Unmarshal([]byte(line), &e); err != nil {
-			continue // tolerate a half-written trailing line
+			if atEOF {
+				break // tolerate a half-written trailing line
+			}
+			return nil, fmt.Errorf("parsing transcript %s: %w", path, err)
 		}
 		entries = append(entries, e)
-	}
-	if err := sc.Err(); err != nil {
-		return nil, err
+		if atEOF {
+			break
+		}
 	}
 	if entries == nil {
 		entries = []TranscriptEntry{}

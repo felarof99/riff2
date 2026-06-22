@@ -37,7 +37,9 @@ func newRootCmd() *cobra.Command {
 		newBindCmd(),
 		newStateCmd(),
 		newShowCmd(),
+		newTranscriptCmd(),
 		newExtractCmd(),
+		newAppendCmd(),
 		newSendCmd(),
 		newSpawnCmd(),
 	)

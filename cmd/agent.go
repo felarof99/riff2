@@ -19,7 +19,7 @@ func newAgentCmd() *cobra.Command {
 
 func newAgentAddCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "add NAME --kind claude|codex [--cwd DIR] [--cmd CMD]",
+		Use:   "add NAME --kind claude|codex|mediator [--cwd DIR] [--cmd CMD]",
 		Short: "Register an agent by name and kind in the active run",
 		Long: "Register an agent in the active run. NAME is any string (numeric names\n" +
 			"like \"1\" are fine). --cwd defaults to the current directory; --cmd defaults\n" +
@@ -33,7 +33,7 @@ func newAgentAddCmd() *cobra.Command {
 
 			kindFlag, _ := cmd.Flags().GetString("kind")
 			if kindFlag == "" {
-				return fmt.Errorf("--kind is required (claude or codex)")
+				return fmt.Errorf("--kind is required (claude, codex, or mediator)")
 			}
 			kind, err := run.ValidateKind(kindFlag)
 			if err != nil {
@@ -72,7 +72,7 @@ func newAgentAddCmd() *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().String("kind", "", "agent kind: claude or codex (required)")
+	cmd.Flags().String("kind", "", "agent kind: claude, codex, or mediator (required)")
 	cmd.Flags().String("cwd", "", "working directory (default: current directory)")
 	cmd.Flags().String("cmd", "", "launch command (default: the kind)")
 	cmd.Flags().Bool("json", false, "output JSON")

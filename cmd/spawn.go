@@ -32,6 +32,9 @@ func newSpawnCmd() *cobra.Command {
 			if !ok {
 				return fmt.Errorf("no agent %q in run %q", name, r.Run)
 			}
+			if ag.Kind == run.KindMediator {
+				return fmt.Errorf("mediator targets are bound manually and cannot be spawned; run `riff bind %s --tmux TARGET`", name)
+			}
 			target := run.TmuxTarget(r.Run, ag.Name)
 			meta, stderr, err := runSpawnScript(ag, target)
 			if err != nil {

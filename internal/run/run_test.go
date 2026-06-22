@@ -10,6 +10,7 @@ func TestValidateKind(t *testing.T) {
 	}{
 		{"claude", "claude", false},
 		{"codex", "codex", false},
+		{"mediator", "mediator", false},
 		{"Claude", "claude", false},  // case-insensitive, canonicalized
 		{"  codex ", "codex", false}, // trimmed
 		{"gpt", "", true},

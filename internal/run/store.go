@@ -22,9 +22,13 @@ type Store struct {
 	Dir string
 }
 
-// DefaultDir resolves the .riff directory: the RIFF_DIR env override if set,
-// otherwise <cwd>/.riff. Mirrors how fullsend2 resolves its vault.
+// DefaultDir resolves the riff state directory: RIFF_HOME if set, then the
+// legacy RIFF_DIR alias, otherwise <cwd>/.riff. Env overrides point directly at
+// the state root, so RIFF_HOME=/tmp/riff writes /tmp/riff/current.
 func DefaultDir() string {
+	if d := strings.TrimSpace(os.Getenv("RIFF_HOME")); d != "" {
+		return d
+	}
 	if d := strings.TrimSpace(os.Getenv("RIFF_DIR")); d != "" {
 		return d
 	}
@@ -158,6 +162,9 @@ func (s *Store) SetCurrent(name string) error {
 // ResolveName returns name if non-empty, else the active run.
 func (s *Store) ResolveName(name string) (string, error) {
 	if strings.TrimSpace(name) != "" {
+		if err := ValidateRunName(name); err != nil {
+			return "", err
+		}
 		return name, nil
 	}
 	return s.Current()

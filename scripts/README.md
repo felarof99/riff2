@@ -7,8 +7,8 @@ is runnable by hand.
 |---|---|---|---|
 | `spawn-claude.sh` | `SESSION [CWD] [CMD]` | `{kind,tmux_target,session_path}` | **transcribed, not wired, unverified** |
 | `spawn-codex.sh` | `SESSION [CWD] [CMD]` | same shape | **transcribed, not wired, unverified** |
-| `extract-claude.sh` | `SESSION_JSONL [N]` | last N assistant messages (`---` separated) | **transcribed, not wired; smoke-tested on synthetic data** |
-| `extract-codex.sh` | `SESSION_JSONL [N]` | last N final-answer messages | **transcribed, not wired; smoke-tested on synthetic data** |
+| `extract-claude.sh` | `SESSION_JSONL [N]` | last N assistant messages (`---` separated) | **transcribed, not wired; verify before relying on it** |
+| `extract-codex.sh` | `SESSION_JSONL [N]` | last N final-answer messages | **transcribed, not wired; verify before relying on it** |
 
 "Not wired" means the Go commands (`riff spawn`, `riff extract`) do **not** call
 these yet — they return clear not-implemented errors. Wiring them is the next

@@ -51,8 +51,10 @@ scripts/                    spawn-/extract- shell scripts (not wired yet)
   runs/<name>/log.jsonl     handoff log (written by `send`, read by `show`)
 ```
 
-`RIFF_DIR` overrides the `.riff` location (used by the tests; handy for throwaway
-runs). State shape (`agents.json`):
+`RIFF_HOME` overrides the `.riff` location (used by tests and handy for
+throwaway runs). It points directly at the state root, so
+`RIFF_HOME=/tmp/riff` writes `/tmp/riff/current` and `/tmp/riff/runs/...`.
+`RIFF_DIR` is still accepted as a legacy alias. State shape (`agents.json`):
 
 ```json
 {
@@ -76,18 +78,23 @@ go run . state
 cat .riff/runs/debate1/agents.json
 ```
 
-The read-only extract scripts already work standalone against a real session
-file (see `scripts/README.md`).
+For an isolated smoke test, point `RIFF_HOME` at a temp directory and inspect
+`$RIFF_HOME/current` plus `$RIFF_HOME/runs/<name>/agents.json`.
+
+Agent names are unique within a run. Adding the same name twice is rejected
+intentionally; names like `1` and `2` are valid strings, not positional indexes.
+
+The read-only extract scripts are present for manual experiments, but the Go CLI
+does not invoke them yet (see `scripts/README.md`).
 
 ## What remains (build order for the next pass)
 
 The design's order is **state → extract → send → spawn → mediator → inspect**.
 State and inspect are done; the middle three are where the next pass goes:
 
-1. **Wire `riff extract`** — dispatch by kind to `scripts/extract-<kind>.sh` with
+1. **Wire `riff extract`** — verify the scripts against real sessions, then dispatch by kind to `scripts/extract-<kind>.sh` with
    the stored `session_path`; implement `--last-n` and `--wait` (poll for the
-   file to grow, then go quiet, with `--timeout`). The scripts already exist and
-   are smoke-tested.
+   file to grow, then go quiet, with `--timeout`).
 2. **Wire `riff send`** — the input plumbing (`--text`/`--file`/`-`) and target
    validation are done in `internal/run.ResolveInput`; add the tmux delivery
    (`load-buffer`+`paste-buffer` for multiline, `send-keys` Enter to submit) and

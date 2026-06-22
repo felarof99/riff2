@@ -25,14 +25,6 @@ func newSendCmd() *cobra.Command {
 				fromStdin = true
 			}
 
-			text, _ := cmd.Flags().GetString("text")
-			file, _ := cmd.Flags().GetString("file")
-			src := run.InputSource{Text: text, HasText: cmd.Flags().Changed("text"), File: file, Stdin: fromStdin}
-			payload, err := run.ResolveInput(src, cmd.InOrStdin())
-			if err != nil {
-				return err
-			}
-
 			st := openStore()
 			r, err := activeRun(st)
 			if err != nil {
@@ -45,6 +37,14 @@ func newSendCmd() *cobra.Command {
 			// Real validation: delivery needs a tmux target.
 			if ag.TmuxTarget == "" {
 				return fmt.Errorf("agent %q has no tmux_target yet; run `riff bind %s --tmux TARGET` (or `riff spawn %s`) first", name, name, name)
+			}
+
+			text, _ := cmd.Flags().GetString("text")
+			file, _ := cmd.Flags().GetString("file")
+			src := run.InputSource{Text: text, HasText: cmd.Flags().Changed("text"), File: file, Stdin: fromStdin}
+			payload, err := run.ResolveInput(src, cmd.InOrStdin())
+			if err != nil {
+				return err
 			}
 
 			return notImplemented("send", fmt.Sprintf(

@@ -19,8 +19,12 @@ func newExtractCmd() *cobra.Command {
 			name := args[0]
 			lastN, _ := cmd.Flags().GetInt("last-n")
 			wait, _ := cmd.Flags().GetBool("wait")
+			timeout, _ := cmd.Flags().GetInt("timeout")
 			if lastN < 1 {
 				return fmt.Errorf("--last-n must be >= 1")
+			}
+			if timeout < 1 {
+				return fmt.Errorf("--timeout must be >= 1")
 			}
 
 			st := openStore()
@@ -39,8 +43,8 @@ func newExtractCmd() *cobra.Command {
 
 			script := run.ScriptName("extract", ag.Kind)
 			return notImplemented("extract", fmt.Sprintf(
-				"agent %q (kind %s) is bound to %s — wiring scripts/%s (last-n=%d, wait=%t) is the next step (see README build order)",
-				name, ag.Kind, ag.SessionPath, script, lastN, wait))
+				"agent %q (kind %s) is bound to %s — wiring scripts/%s (last-n=%d, wait=%t, timeout=%ds) is the next step (see README build order)",
+				name, ag.Kind, ag.SessionPath, script, lastN, wait, timeout))
 		},
 	}
 	cmd.Flags().Int("last-n", 1, "number of trailing messages to print")

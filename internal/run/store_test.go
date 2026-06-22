@@ -102,6 +102,24 @@ func TestCurrentMissingErrors(t *testing.T) {
 	}
 }
 
+func TestDefaultDirHonorsRiffHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("RIFF_HOME", home)
+	t.Setenv("RIFF_DIR", "")
+	if got := DefaultDir(); got != home {
+		t.Errorf("DefaultDir() = %q, want RIFF_HOME %q", got, home)
+	}
+}
+
+func TestDefaultDirKeepsLegacyRiffDirAlias(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("RIFF_HOME", "")
+	t.Setenv("RIFF_DIR", dir)
+	if got := DefaultDir(); got != dir {
+		t.Errorf("DefaultDir() = %q, want RIFF_DIR %q", got, dir)
+	}
+}
+
 func TestSaveRoundTripJSONShape(t *testing.T) {
 	st := newStore(t)
 	r := &Run{Run: "debate1", Agents: []Agent{

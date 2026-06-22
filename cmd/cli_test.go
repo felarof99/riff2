@@ -15,7 +15,8 @@ type cli struct{ t *testing.T }
 
 func newCLI(t *testing.T) *cli {
 	t.Helper()
-	t.Setenv("RIFF_DIR", t.TempDir())
+	t.Setenv("RIFF_HOME", t.TempDir())
+	t.Setenv("RIFF_DIR", "")
 	return &cli{t: t}
 }
 
@@ -41,7 +42,7 @@ func (c *cli) mustRun(stdin string, args ...string) string {
 	return out
 }
 
-func (c *cli) riffDir() string { return os.Getenv("RIFF_DIR") }
+func (c *cli) riffDir() string { return os.Getenv("RIFF_HOME") }
 
 func TestCLIHappyPath(t *testing.T) {
 	c := newCLI(t)
@@ -143,18 +144,25 @@ func TestCLIValidationErrors(t *testing.T) {
 	c := newCLI(t)
 
 	// Commands needing an active run fail clearly before init.
-	if _, _, err := c.run("", "state"); err == nil {
-		t.Error("state before init should error")
-	}
-	if _, _, err := c.run("", "agent", "add", "1", "--kind", "codex", "--cwd", "/proj"); err == nil {
-		t.Error("agent add before init should error")
+	for _, args := range [][]string{
+		{"state"},
+		{"show"},
+		{"agent", "add", "1", "--kind", "codex", "--cwd", "/proj"},
+		{"extract", "1"},
+		{"send", "1", "--text", "hi"},
+		{"spawn", "1"},
+	} {
+		_, _, err := c.run("", args...)
+		if err == nil || !strings.Contains(err.Error(), "no active run") {
+			t.Errorf("riff %s before init: got %v, want clear active-run error", strings.Join(args, " "), err)
+		}
 	}
 
 	c.mustRun("", "init", "debate1")
 
 	// Bad kind.
-	if _, _, err := c.run("", "agent", "add", "x", "--kind", "gpt", "--cwd", "/proj"); err == nil {
-		t.Error("bad kind should error")
+	if _, _, err := c.run("", "agent", "add", "x", "--kind", "gpt", "--cwd", "/proj"); err == nil || !strings.Contains(err.Error(), "invalid kind") {
+		t.Errorf("bad kind should error clearly, got: %v", err)
 	}
 	// Missing kind.
 	if _, _, err := c.run("", "agent", "add", "x", "--cwd", "/proj"); err == nil {
@@ -163,8 +171,8 @@ func TestCLIValidationErrors(t *testing.T) {
 
 	c.mustRun("", "agent", "add", "1", "--kind", "codex", "--cwd", "/proj")
 	// Duplicate name.
-	if _, _, err := c.run("", "agent", "add", "1", "--kind", "claude", "--cwd", "/proj"); err == nil {
-		t.Error("duplicate agent name should error")
+	if _, _, err := c.run("", "agent", "add", "1", "--kind", "claude", "--cwd", "/proj"); err == nil || !strings.Contains(err.Error(), "already exists") {
+		t.Errorf("duplicate agent name should error clearly, got: %v", err)
 	}
 	// Bind unknown agent.
 	if _, _, err := c.run("", "bind", "ghost", "--session", "/tmp/x"); err == nil {
@@ -187,6 +195,10 @@ func TestCLIStubsAreHonest(t *testing.T) {
 	_, _, err := c.run("", "extract", "1")
 	if err == nil || !strings.Contains(err.Error(), "not implemented") {
 		t.Errorf("extract should be a clear stub, got: %v", err)
+	}
+	_, _, err = c.run("", "extract", "1", "--timeout", "0")
+	if err == nil || !strings.Contains(err.Error(), "--timeout") {
+		t.Errorf("extract should validate --timeout before stub boundary, got: %v", err)
 	}
 	// extract: unbound agent → real validation error, not the stub.
 	_, _, err = c.run("", "extract", "2")

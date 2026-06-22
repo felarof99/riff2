@@ -107,6 +107,28 @@ func TestSendClaudeUsesSingleSubmitEnter(t *testing.T) {
 	}
 }
 
+func TestSendMediatorUsesSingleSubmitEnter(t *testing.T) {
+	c := newCLI(t)
+	fake := newFakeTmux(t)
+	t.Setenv("RIFF_TMUX_BIN", fake.bin)
+	c.mustRun("", "init", "debate1")
+	c.mustRun("", "agent", "add", "mediator", "--kind", "mediator", "--cwd", "/proj")
+	c.mustRun("", "bind", "mediator", "--tmux", "target-mediator")
+
+	c.mustRun("", "send", "mediator", "--text", "1 done answering")
+
+	calls := fake.calls(t)
+	sendKeys := 0
+	for _, call := range calls {
+		if call == "send-keys -t target-mediator Enter" {
+			sendKeys++
+		}
+	}
+	if sendKeys != 1 {
+		t.Fatalf("mediator submit Enter calls = %d, calls=%v", sendKeys, calls)
+	}
+}
+
 func TestSendAppendsLogAfterSuccessfulDelivery(t *testing.T) {
 	c := newCLI(t)
 	fake := newFakeTmux(t)

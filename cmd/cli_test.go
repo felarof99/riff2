@@ -201,10 +201,11 @@ func TestCLIRemainingStubsAreHonest(t *testing.T) {
 		t.Errorf("extract on unbound agent should report missing session_path, got: %v", err)
 	}
 
-	// send: tmux-bound agent → reads input, then not-implemented.
+	// send: tmux-bound agent needs an available tmux binary.
+	t.Setenv("RIFF_TMUX_BIN", filepath.Join(t.TempDir(), "missing-tmux"))
 	_, _, err = c.run("hello from stdin", "send", "1", "-")
-	if err == nil || !strings.Contains(err.Error(), "not implemented") {
-		t.Errorf("send should be a clear stub, got: %v", err)
+	if err == nil || !strings.Contains(err.Error(), "tmux binary") {
+		t.Errorf("send should report missing tmux clearly, got: %v", err)
 	}
 	// send: agent without tmux target → real validation error.
 	_, _, err = c.run("", "send", "2", "--text", "hi")

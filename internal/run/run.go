@@ -16,8 +16,9 @@ import (
 // Kind enumerates the supported agent backends. riff validates against this set
 // strictly; an unknown kind is always an error.
 const (
-	KindClaude = "claude"
-	KindCodex  = "codex"
+	KindClaude   = "claude"
+	KindCodex    = "codex"
+	KindMediator = "mediator"
 )
 
 // Agent is one registered participant in a run. TmuxTarget and SessionPath are
@@ -63,10 +64,10 @@ func (r *Run) Add(a Agent) error {
 // It returns the canonical lowercase kind, or an error naming the allowed set.
 func ValidateKind(kind string) (string, error) {
 	switch k := strings.ToLower(strings.TrimSpace(kind)); k {
-	case KindClaude, KindCodex:
+	case KindClaude, KindCodex, KindMediator:
 		return k, nil
 	default:
-		return "", fmt.Errorf("invalid kind %q: must be %q or %q", kind, KindClaude, KindCodex)
+		return "", fmt.Errorf("invalid kind %q: must be %q, %q, or %q", kind, KindClaude, KindCodex, KindMediator)
 	}
 }
 

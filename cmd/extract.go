@@ -47,6 +47,9 @@ func newExtractCmd() *cobra.Command {
 			if !ok {
 				return fmt.Errorf("no agent %q in run %q", name, r.Run)
 			}
+			if ag.Kind == run.KindMediator {
+				return fmt.Errorf("mediator targets do not have native answer JSONL; use `riff send %s --text ...` for notifications", name)
+			}
 			// Extraction needs a bound session file.
 			if ag.SessionPath == "" {
 				return fmt.Errorf("agent %q has no session_path yet; run `riff bind %s --session PATH` (or `riff spawn %s`) first", name, name, name)

@@ -2,8 +2,9 @@
 
 A thin Go CLI for **mediated conversations between Claude/Codex agents**.
 
-`riff` tracks a *run* of named agents — each pinned to a kind (`claude`/`codex`),
-a working dir, a launch command, a tmux pane, and a native session JSONL. The
+`riff` tracks a *run* of named agents — each pinned to a kind
+(`claude`/`codex`/`mediator`), a working dir, a launch command, a tmux pane, and
+a native session JSONL when that kind has one. The
 handoff between two agents is just a Unix pipe:
 
 ```sh
@@ -27,7 +28,7 @@ primitives with a shell pipe.
 | Command | What it does | State |
 |---|---|---|
 | `riff init [NAME]` | Create a run dir, mark it active (NAME defaults to `default`). | ✅ done |
-| `riff agent add NAME --kind claude\|codex [--cwd DIR] [--cmd CMD]` | Register an agent in the active run. | ✅ done |
+| `riff agent add NAME --kind claude\|codex\|mediator [--cwd DIR] [--cmd CMD]` | Register an agent or mediator target in the active run. | ✅ done |
 | `riff bind NAME --session PATH [--tmux TARGET]` | Set an agent's session path / tmux target by hand. | ✅ done |
 | `riff state [RUN]` | Show agents, kinds, tmux targets, session paths. | ✅ done |
 | `riff show` | Print the active run's handoff log. | ✅ done |
@@ -58,7 +59,9 @@ throwaway runs). It points directly at the state root, so
   "run": "debate1",
   "agents": [
     { "name": "1", "kind": "codex", "cwd": "/Users/me/proj", "cmd": "codex",
-      "tmux_target": "riff_debate1_1", "session_path": "/Users/me/.codex/sessions/…" }
+      "tmux_target": "riff_debate1_1", "session_path": "/Users/me/.codex/sessions/…" },
+    { "name": "mediator", "kind": "mediator", "cwd": "/Users/me/proj", "cmd": "mediator",
+      "tmux_target": "%42", "session_path": "" }
   ]
 }
 ```
@@ -83,7 +86,7 @@ intentionally; names like `1` and `2` are valid strings, not positional indexes.
 
 ## Handoff
 
-After both agents are spawned or bound, the mediator is just a pipe:
+After both agents are spawned or bound, the mediator can keep using pipes:
 
 ```sh
 go run . send 1 --text "Argue for the session-log design."
@@ -97,6 +100,27 @@ appends one `log.jsonl` entry after successful delivery. `riff extract` dispatch
 to the kind-specific script and can wait for the JSONL file to appear, grow, and
 go quiet. `riff spawn` dispatches to the kind-specific spawn script and stores the
 returned `tmux_target` and `session_path`.
+
+For explicit turn completion, add the mediator as a manually bound notification
+target and have each answering agent send a done signal when its answer is ready:
+
+```sh
+riff init debate1
+riff agent add mediator --kind mediator
+riff bind mediator --tmux "$TMUX_PANE_OR_SESSION"
+riff agent add 1 --kind codex
+riff agent add 2 --kind claude
+riff spawn 1
+riff spawn 2
+riff send 1 --text 'Answer the question. When done, run: riff send mediator --text "1 done"'
+# mediator receives "1 done" in its pane, then decides the next action:
+riff extract 1 | riff send 2 -
+```
+
+Mediator targets are notification sinks: `riff send mediator --text "1 done"`
+uses one submit Enter, `riff spawn mediator` is rejected because the tmux target
+is bound manually, and `riff extract mediator` is rejected because there is no
+native answer JSONL to read.
 
 Current live caveat: Claude Code exposes a session UUID in `/status`, so
 `riff spawn` can bind the expected JSONL path before the first answer is written.

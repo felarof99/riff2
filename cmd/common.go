@@ -20,18 +20,3 @@ func writeJSON(w io.Writer, v any) error {
 	enc.SetEscapeHTML(false)
 	return enc.Encode(v)
 }
-
-// notImplemented frames a clear, honest "not wired yet" message for the
-// extract/send/spawn stubs. detail says what exists and what the next step is.
-func notImplemented(what, detail string) error {
-	return &notImplementedError{what: what, detail: detail}
-}
-
-type notImplementedError struct {
-	what   string
-	detail string
-}
-
-func (e *notImplementedError) Error() string {
-	return e.what + " is not implemented yet in this 0→1 scaffold; " + e.detail
-}

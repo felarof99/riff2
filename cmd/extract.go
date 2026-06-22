@@ -48,7 +48,7 @@ func newExtractCmd() *cobra.Command {
 			if !ok {
 				return fmt.Errorf("no agent %q in run %q", name, r.Run)
 			}
-			// Real validation, not a stub: extraction needs a bound session file.
+			// Extraction needs a bound session file.
 			if ag.SessionPath == "" {
 				return fmt.Errorf("agent %q has no session_path yet; run `riff bind %s --session PATH` (or `riff spawn %s`) first", name, name, name)
 			}

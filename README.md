@@ -11,17 +11,18 @@ riff extract 1 | riff send 2 -
 ```
 
 The design splits responsibilities: the **Go binary** owns run state, the agent
-registry, command dispatch, and (eventually) the tmux send transport; **four
-shell scripts** own the kind-specific spawn/extract work. Final answers are read
-from the agents' native session JSONLs, never scraped from tmux.
+registry, command dispatch, tmux send transport, and script invocation; **four
+shell scripts** own the kind-specific spawn/extract details. Final answers are
+read from the agents' native session JSONLs, never scraped from tmux.
 
 See `.llm/260621-1806_session_log_mediator_cli/claude-simplest-final-design.md`
 for the full design this scaffold implements.
 
-## Status: 0→1 scaffold
+## Status: simple v1
 
-This is the **first skeleton** — the state layer and inspection commands are
-real and tested; the three interactive commands are honest stubs.
+This is the first usable version of the simple design: state, extract, send, and
+spawn are wired and tested. The mediator remains intentionally small: compose the
+primitives with a shell pipe.
 
 | Command | What it does | State |
 |---|---|---|
@@ -30,13 +31,9 @@ real and tested; the three interactive commands are honest stubs.
 | `riff bind NAME --session PATH [--tmux TARGET]` | Set an agent's session path / tmux target by hand. | ✅ done |
 | `riff state [RUN]` | Show agents, kinds, tmux targets, session paths. | ✅ done |
 | `riff show` | Print the active run's handoff log. | ✅ done |
-| `riff extract NAME [--last-n N] [--wait]` | Print an agent's last answer. | 🚧 stub |
-| `riff send NAME [--text\|--file\|-]` | Deliver a prompt to an agent's tmux pane. | 🚧 stub |
-| `riff spawn NAME` | Launch an agent in tmux and discover its session. | 🚧 stub |
-
-The stubs parse flags, load state, and **validate** the agent (e.g. `extract`
-refuses an agent with no `session_path`); they then return a clear
-"not implemented yet" error rather than faking output.
+| `riff extract NAME [--last-n N] [--wait]` | Print an agent's last answer from its native JSONL. | ✅ done |
+| `riff send NAME [--text\|--file\|-]` | Deliver a prompt to an agent's tmux pane and log it. | ✅ done |
+| `riff spawn NAME` | Launch an agent in tmux and discover/store its session. | ✅ done |
 
 ## Layout
 
@@ -44,7 +41,7 @@ refuses an agent with no `session_path`); they then return a clear
 main.go                     entrypoint → cmd.Execute()
 cmd/                        thin Cobra command layer (one file per command)
 internal/run/               domain core: registry types + on-disk Store (tested)
-scripts/                    spawn-/extract- shell scripts (not wired yet)
+scripts/                    kind-specific spawn/extract shell scripts
 .riff/                      per-project run state (gitignored)
   current                   active run name
   runs/<name>/agents.json   the registry
@@ -84,26 +81,24 @@ For an isolated smoke test, point `RIFF_HOME` at a temp directory and inspect
 Agent names are unique within a run. Adding the same name twice is rejected
 intentionally; names like `1` and `2` are valid strings, not positional indexes.
 
-The read-only extract scripts are present for manual experiments, but the Go CLI
-does not invoke them yet (see `scripts/README.md`).
+## Handoff
 
-## What remains (build order for the next pass)
+After both agents are spawned or bound, the mediator is just a pipe:
 
-The design's order is **state → extract → send → spawn → mediator → inspect**.
-State and inspect are done; the middle three are where the next pass goes:
+```sh
+go run . send 1 --text "Argue for the session-log design."
+go run . extract 1 --wait | go run . send 2 -
+go run . extract 2 --wait | go run . send 1 -
+go run . show
+```
 
-1. **Wire `riff extract`** — verify the scripts against real sessions, then dispatch by kind to `scripts/extract-<kind>.sh` with
-   the stored `session_path`; implement `--last-n` and `--wait` (poll for the
-   file to grow, then go quiet, with `--timeout`).
-2. **Wire `riff send`** — the input plumbing (`--text`/`--file`/`-`) and target
-   validation are done in `internal/run.ResolveInput`; add the tmux delivery
-   (`load-buffer`+`paste-buffer` for multiline, `send-keys` Enter to submit) and
-   append a `LogEntry` via `Store.AppendLog` (already implemented + tested).
-3. **Verify + wire `riff spawn`** — confirm the `/status` discovery on both tools,
-   then have `spawn` run `scripts/spawn-<kind>.sh`, capture its one JSON line, and
-   store `tmux_target` + `session_path`.
-4. **Mediator** — once the above work, `riff extract 1 --wait | riff send 2 -`
-   is the whole handoff; the round-robin loop stays in shell (see the design §6).
+`riff send` uses tmux buffers for multiline-safe paste, submits with Enter, and
+appends one `log.jsonl` entry after successful delivery. `riff extract` dispatches
+to the kind-specific script and can wait for the JSONL file to appear, grow, and
+go quiet. `riff spawn` dispatches to the kind-specific spawn script and stores the
+returned `tmux_target` and `session_path`.
 
-Deferred (per the design): `next-turn`, `pass`, an autonomous `run` loop, turn
+## Deferred
+
+Deferred per the design: `next-turn`, `pass`, an autonomous `run` loop, turn
 ledgers/cursors/anchors, and auto-rebind on session rotation.

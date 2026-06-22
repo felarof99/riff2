@@ -5,14 +5,13 @@ is runnable by hand.
 
 | Script | Args | Prints | Status |
 |---|---|---|---|
-| `spawn-claude.sh` | `SESSION [CWD] [CMD]` | `{kind,tmux_target,session_path}` | **transcribed, not wired, unverified** |
-| `spawn-codex.sh` | `SESSION [CWD] [CMD]` | same shape | **transcribed, not wired, unverified** |
-| `extract-claude.sh` | `SESSION_JSONL [N]` | last N assistant messages (`---` separated) | **transcribed, not wired; verify before relying on it** |
-| `extract-codex.sh` | `SESSION_JSONL [N]` | last N final-answer messages | **transcribed, not wired; verify before relying on it** |
+| `spawn-claude.sh` | `SESSION [CWD] [CMD]` | `{kind,tmux_target,session_path}` | wired by `riff spawn` |
+| `spawn-codex.sh` | `SESSION [CWD] [CMD]` | same shape | wired by `riff spawn` |
+| `extract-claude.sh` | `SESSION_JSONL [N]` | last N assistant messages (`---` separated) | wired by `riff extract` |
+| `extract-codex.sh` | `SESSION_JSONL [N]` | last N final-answer messages | wired by `riff extract` |
 
-"Not wired" means the Go commands (`riff spawn`, `riff extract`) do **not** call
-these yet — they return clear not-implemented errors. Wiring them is the next
-step (see the build order in the top-level `README.md`).
+`RIFF_SCRIPTS_DIR` can point `riff extract` / `riff spawn` at an alternate script
+directory, which is useful for tests and local experiments.
 
 ## Try the extract scripts now
 
